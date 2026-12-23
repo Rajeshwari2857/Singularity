@@ -1,5 +1,5 @@
 from datetime import date
-import requests, zipfile
+import requests, zipfile, time
 from io import BytesIO
 from pathlib import Path
 
@@ -41,8 +41,8 @@ def get_bhavcopy_info(day):
         return get_udiff_url(day), "udiff"    
     
     
-def download_legacy(day):
-    url, file_format = get_legacy_url(day)
+def download_bhavcopy(day):
+    url, file_format = get_bhavcopy_info(day)
 
     # saving the files
     raw_dir = (
@@ -70,7 +70,7 @@ def download_legacy(day):
     if file_path.exists():
         if zipfile.is_zipfile(file_path):
             print(f"Already downloaded: {filename}") 
-            return 
+            return file_path
         
     # downloading the file
     response = requests.get(url, timeout=30)
@@ -84,20 +84,43 @@ def download_legacy(day):
     file_path.write_bytes(response.content)
     # ".write_bytes()" Writes binary content to a file
     
-    return print(f"Downloaded: {filename}")
+    print(f"Downloaded: {filename}")
     
-
     
 if __name__ == "__main__":
-    download_legacy(date(2020, 1, 1))
-    day = date(2026, 12, 16)
+    test_dates = [
+        date(2020, 1, 1),
+        date(2024, 7, 5),
+        date(2024, 7, 6),
+        date(2024, 7, 7),
+        date(2024, 7, 8),
+        date(2026, 12, 16)
+    ]
 
-    url = get_udiff_url(day)
-
-    response = requests.get(url, timeout=30)
-    response.raise_for_status()
-
-    print(response.status_code)
-    print(response.headers.get("Content-Type"))
-    print(len(response.content))
-    print(zipfile.is_zipfile(BytesIO(response.content)))
+    for day in test_dates:
+        try:
+            download_bhavcopy(day)
+            
+        except requests.exceptions.Timeout:
+            print(f"{day}: Request timed out")
+        
+        except requests.exceptions.HTTPError as e:
+           
+            if e.response.status_code == 404:
+                print(f"{day}: File not found")
+            else: 
+                print(f"{day}: HTTP error {e}")
+        
+        except requests.exceptions.RequestException as e:
+            print(f"{day}: Network error {e}")
+            
+        except ValueError as e:
+            print(f"{day}: Invalid data {e}")
+            
+        # handles file system related errors
+        except OSError as e:
+            print(f"{day}: File system error {e}") 
+            
+        # executes regardless of success or failure
+        finally:
+            time.sleep(2)
