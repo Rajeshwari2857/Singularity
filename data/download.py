@@ -3,6 +3,7 @@ import requests, zipfile
 from io import BytesIO
 from pathlib import Path
 
+format_change_date = date(2024, 7, 8)
 
 def get_legacy_url(day):
     year = day.year
@@ -15,19 +16,40 @@ def get_legacy_url(day):
         f"historical/EQUITIES/{year}/{month}/"
         f"cm{formatted_date}bhav.csv.zip"
     )
+    # needs to be in the same format as the released zip format
 
     return url
 
 
+def get_udiff_url(day):
+    formatted_date = day.strftime("%Y%m%d")
+    
+    url = (
+        "https://archives.nseindia.com/content/cm/"
+        f"BhavCopy_NSE_CM_0_0_0_{formatted_date}_F_0000.csv.zip"
+    )
+    
+    return url
+
+
+def get_bhavcopy_info(day):
+    
+    if day < format_change_date:
+        return get_legacy_url(day), "legacy"
+    
+    else:
+        return get_udiff_url(day), "udiff"    
+    
+    
 def download_legacy(day):
-    url = get_legacy_url(day)
+    url, file_format = get_legacy_url(day)
 
     # saving the files
     raw_dir = (
         Path(__file__).resolve().parent
         / "raw"
         / "bhavcopy"
-        / "legacy"
+        / file_format
         / str(day.year) #converts year which is an int to a str
     )
     # Using __file__ ensures that the file is saved in the correct location. 
@@ -44,7 +66,7 @@ def download_legacy(day):
     # ".split()" method divides a string url into a list using a specified separator. [-1] gave us the last element, ie, the filename
     file_path = raw_dir / filename
    
-    # Check if the file already exists
+    # Check if the file already exists to avoid duplicates
     if file_path.exists():
         if zipfile.is_zipfile(file_path):
             print(f"Already downloaded: {filename}") 
@@ -62,7 +84,20 @@ def download_legacy(day):
     file_path.write_bytes(response.content)
     # ".write_bytes()" Writes binary content to a file
     
-    print(f"Downloaded: {filename}")
+    return print(f"Downloaded: {filename}")
+    
+
     
 if __name__ == "__main__":
-    download_legacy(date(2020, 2, 1))     
+    download_legacy(date(2020, 1, 1))
+    day = date(2026, 12, 16)
+
+    url = get_udiff_url(day)
+
+    response = requests.get(url, timeout=30)
+    response.raise_for_status()
+
+    print(response.status_code)
+    print(response.headers.get("Content-Type"))
+    print(len(response.content))
+    print(zipfile.is_zipfile(BytesIO(response.content)))
