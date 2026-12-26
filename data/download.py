@@ -2,10 +2,11 @@ from datetime import date, timedelta
 import requests, zipfile, time, csv
 from io import BytesIO
 from pathlib import Path
-from trading_calendar import load_calendar, classifying_day
 
 format_change_date = date(2024, 7, 8)
 LOG_DIR = Path(__file__).resolve().parent / "logs"
+REFERENCE_DIR = Path(__file__).resolve().parent / "reference"
+
 
 def get_legacy_url(day):
     year = day.year
@@ -43,7 +44,7 @@ def get_bhavcopy_info(day):
         return get_udiff_url(day), "udiff"    
     
     
-def download_bhavcopy(day):
+def get_bhavcopy_path(day):
     
     url, file_format = get_bhavcopy_info(day)
 
@@ -61,35 +62,81 @@ def download_bhavcopy(day):
     # ".parent"	Gets the containing directory (data/ in our case)
     # "/" Joins path components
 
-    raw_dir.mkdir(parents=True, exist_ok=True)
-    # ".mkdir()" Creates directories
-    # "exist_ok=True" Does not raise an error if the directory already exists.
-
     filename = url.split("/")[-1]
     # ".split()" method divides a string url into a list using a specified separator. [-1] gave us the last element, ie, the filename
     file_path = raw_dir / filename
+    
+    return file_path
    
+   
+def download_bhavcopy(day):
+    
+    url, file_format = get_bhavcopy_info(day)
+
+    file_path = get_bhavcopy_path(day)
+    
+    file_path.parent.mkdir(parents=True, exist_ok=True)
+    # ".mkdir()" Creates directories
+    # "exist_ok=True" Does not raise an error if the directory already exists.
+
     # Check if the file already exists to avoid duplicates
+    
+    filename = file_path.name
+    
+    # Check for an existing valid file
     if file_path.exists():
-        if zipfile.is_zipfile(file_path):
-            print(f"Already downloaded: {filename}") 
+        if validate_zip(file_path):
+            print(f"{day} | CACHED | {filename}")
             return file_path
-        
-    # downloading the file
-    response = requests.get(url, timeout=30)
-    response.raise_for_status() 
-    
-    if not zipfile.is_zipfile(BytesIO(response.content)):
-        # BytesIO() allows python to inspect the downloaded file wo saving it to disk first
-        # zipfile.is_zipfile() checks whether the received content has a valid ZIP signature
+
+    try:
+        response = requests.get(url, timeout=30)
+        response.raise_for_status()
+
+    finally:
+        time.sleep(2)
+
+    # Validate the received ZIP
+    if not validate_zip(BytesIO(response.content)):
         raise ValueError("Invalid ZIP archive")
-    
+
+    # Save the original file
     file_path.write_bytes(response.content)
-    # ".write_bytes()" Writes binary content to a file
+    record_status(day, "DOWNLOADED", filename)
+            
+    return file_path
+
+
+def load_calendar(filename):
+    file_path = REFERENCE_DIR / filename
+
+    calendar = {}
+
+    with file_path.open("r", encoding="utf-8-sig", newline="") as file:
+        reader = csv.DictReader(file)
+        # "DictReader" produces a dictionary for each row in a csv file
+
+        for row in reader:
+            day = date.fromisoformat(row["date"])
+            # converts date from str to int as csv values are read as strings
+            calendar[day] = row["reason"]
+
+    return calendar
+
+
+def classifying_day(day, holidays, special_sessions):
     
-    print(f"Downloaded: {filename}")
-    
-    
+    if day in special_sessions:
+        return "TRADING_DAY", special_sessions[day]
+
+    if day in holidays:
+        return "HOLIDAY", holidays[day]
+
+    if day.weekday() >= 5:
+        return "WEEKEND", "Saturday or Sunday"
+
+    return "TRADING_DAY", "Regular trading session"    
+
 def generate_dates(start_date, end_date):
     
     day = start_date
@@ -99,7 +146,7 @@ def generate_dates(start_date, end_date):
         day += timedelta(days=1)
         
 
-def log_status(day, status, details):
+def record_status(day, status, details):
 
     LOG_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -123,6 +170,66 @@ def log_status(day, status, details):
     print(f"{day} | {status} | {details}")
     
     
+def audit_downloads(start_date, end_date):
+
+    holidays = load_calendar("holidays.csv")
+    special_sessions = load_calendar("special_sessions.csv")
+
+    expected = 0
+    available = 0
+    missing = []
+
+    for day in generate_dates(start_date, end_date):
+
+        status, reason = classifying_day(
+            day, holidays, special_sessions
+        )
+
+        if status != "TRADING_DAY":
+            continue
+
+        expected += 1
+
+        file_path = get_bhavcopy_path(day)
+
+        if not file_path.exists():
+            missing.append((day, "File absent"))
+
+        elif not validate_zip(file_path):
+            missing.append((day, "Invalid ZIP"))
+            #  BytesIO() allows python to inspect the downloaded file wo saving it to disk first
+            #  zipfile.is_zipfile() checks whether the received content has a valid ZIP signature
+
+        else:
+            available += 1
+
+    LOG_DIR.mkdir(parents=True, exist_ok=True)
+
+    report_path = LOG_DIR / "missing_data.csv"
+
+    with report_path.open(
+        "w", newline="", encoding="utf-8"
+    ) as file:
+
+        writer = csv.writer(file)
+        writer.writerow(["date", "reason"])
+
+        for day, reason in missing:
+            writer.writerow([day.isoformat(), reason])
+            print(f"MISSING: {day} - {reason}")
+
+    print("\n--- DATA COMPLETENESS REPORT ---")
+    print(f"Expected trading days: {expected}")
+    print(f"Available trading days: {available}")
+    print(f"Missing trading days: {len(missing)}")
+
+    if expected > 0:
+        coverage = available / expected * 100
+        print(f"Coverage: {coverage:.2f}%")
+
+    return missing
+    
+    
 def download_date_range(start_date, end_date):
 
     holidays = load_calendar("holidays.csv")
@@ -130,36 +237,53 @@ def download_date_range(start_date, end_date):
 
     for day in generate_dates(start_date, end_date):
 
-        status, reason = classifying_day(day, holidays, special_sessions)
+        status, reason = classifying_day(
+            day, holidays, special_sessions
+        )
 
         if status != "TRADING_DAY":
-            log_status(day, status, reason)
+            print(f"{day} | {status} | {reason}")
             continue
 
         try:
-            file_path = download_bhavcopy(day)
-
-            log_status(day, "AVAILABLE", file_path.name)
+            download_bhavcopy(day)
 
         except requests.exceptions.Timeout:
-            log_status(day, "FAILED", "Request timed out")
+            record_status(day, "FAILED", "Request timed out")
 
         except requests.exceptions.HTTPError as e:
 
             if e.response.status_code == 404:
-                log_status(day, "MISSING", "HTTP 404")
+                record_status(day, "MISSING", "HTTP 404")
             else:
-                log_status(day, "FAILED", str(e))
+                record_status(day, "FAILED", str(e))
 
         except requests.exceptions.RequestException as e:
-            log_status(day, "FAILED", str(e))
+            record_status(day, "FAILED", str(e))
 
         except ValueError as e:
-            log_status(day, "INVALID", str(e))
+            record_status(day, "INVALID", str(e))
 
         except OSError as e:
-            log_status(day, "FAILED", str(e))
+            record_status(day, "FAILED", str(e))
 
-        finally:
-            time.sleep(2)
-       
+
+def validate_zip(source):
+
+    try:
+        with zipfile.ZipFile(source, "r") as archive:
+            return archive.testzip() is None
+        # archive.testzip() checks Cyclic Redunancy Check, used to detect accidental corruption of data
+
+    except (zipfile.BadZipFile, OSError):
+        return False
+    
+    
+if __name__ == "__main__":
+
+    start_date = date(2024, 7, 5)
+    end_date = date(2024, 7, 10)
+
+    download_date_range(start_date, end_date)
+
+    audit_downloads(start_date, end_date)
