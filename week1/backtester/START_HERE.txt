@@ -1,0 +1,11 @@
+1. Unzip this folder and open a terminal inside it.
+2. Run the file for your language:
+
+   Python   python run.py
+   R        Rscript run.R
+   C++      g++ -std=c++17 run.cpp -o demo   then  ./demo   (Windows: .\demo.exe)
+   Rust     rustc run.rs -o demo             then  ./demo   (Windows: .\demo.exe)
+
+3. Your five lines should match expected.txt exactly.
+
+The guide (Week 1, Guide 01) walks you through all of this.
