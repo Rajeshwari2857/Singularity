@@ -101,7 +101,7 @@ def download_bhavcopy(day):
     temp_path.write_bytes(content)
     temp_path.replace(file_path)
     
-    # recording status in downloading_status.csv
+    # recording status in downloading_status.
     record_status(day, "DOWNLOADED", filename)
             
     return file_path
@@ -329,8 +329,8 @@ def fetch_bhavcopy(url):
     
 if __name__ == "__main__":
 
-    start_date = date(2024, 7, 10)
-    end_date = date(2024, 7, 20)
+    start_date = date(2020, 1, 1)
+    end_date = date(2021, 1, 1)
 
     download_date_range(start_date, end_date)
 
