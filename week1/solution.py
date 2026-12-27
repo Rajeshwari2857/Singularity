@@ -1,6 +1,6 @@
 import csv, math
 
-filename = "./backtester/lab/lab_prices.csv" 
+filename = "./backtester/lab_prices.csv" 
 fields = []  # Column names
 rows = []    # Data rows
 
