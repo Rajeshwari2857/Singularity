@@ -6,6 +6,7 @@ from pathlib import Path
 format_change_date = date(2024, 7, 8)
 LOG_DIR = Path(__file__).resolve().parent / "logs"
 REFERENCE_DIR = Path(__file__).resolve().parent / "reference"
+MAX_ATTEMPTS = 3
 
 
 def get_legacy_url(day):
@@ -89,19 +90,18 @@ def download_bhavcopy(day):
             print(f"{day} | CACHED | {filename}")
             return file_path
 
-    try:
-        response = requests.get(url, timeout=30)
-        response.raise_for_status()
-
-    finally:
-        time.sleep(2)
+    content = fetch_bhavcopy(url)
 
     # Validate the received ZIP
-    if not validate_zip(BytesIO(response.content)):
+    if not validate_zip(BytesIO(content)):
         raise ValueError("Invalid ZIP archive")
 
-    # Save the original file
-    file_path.write_bytes(response.content)
+    # avoiding partially written ZIP archive at the final destination by storing them in a temp variable first and then renaming it the file path
+    temp_path = file_path.with_suffix(".zip.part")
+    temp_path.write_bytes(content)
+    temp_path.replace(file_path)
+    
+    # recording status in downloading_status.csv
     record_status(day, "DOWNLOADED", filename)
             
     return file_path
@@ -137,6 +137,7 @@ def classifying_day(day, holidays, special_sessions):
 
     return "TRADING_DAY", "Regular trading session"    
 
+ 
 def generate_dates(start_date, end_date):
     
     day = start_date
@@ -146,6 +147,7 @@ def generate_dates(start_date, end_date):
         day += timedelta(days=1)
         
 
+# recording status of file download as per date
 def record_status(day, status, details):
 
     LOG_DIR.mkdir(parents=True, exist_ok=True)
@@ -169,7 +171,8 @@ def record_status(day, status, details):
 
     print(f"{day} | {status} | {details}")
     
-    
+
+# recording missing data in a csv and showing status in terminal
 def audit_downloads(start_date, end_date):
 
     holidays = load_calendar("holidays.csv")
@@ -230,6 +233,7 @@ def audit_downloads(start_date, end_date):
     return missing
     
     
+# downloading data when given start and end date 
 def download_date_range(start_date, end_date):
 
     holidays = load_calendar("holidays.csv")
@@ -253,6 +257,10 @@ def download_date_range(start_date, end_date):
 
         except requests.exceptions.HTTPError as e:
 
+            if e.response.status_code == 429:
+                record_status(day, "FAILED", "Rate limit exceeded")
+                break
+            
             if e.response.status_code == 404:
                 record_status(day, "MISSING", "HTTP 404")
             else:
@@ -279,10 +287,50 @@ def validate_zip(source):
         return False
     
     
+# makes sure 
+def fetch_bhavcopy(url):
+
+    for attempt in range(1, MAX_ATTEMPTS + 1):
+
+        try:
+            response = requests.get(url, timeout=30)
+            response.raise_for_status()
+
+            return response.content
+
+        except (
+            requests.exceptions.Timeout,
+            requests.exceptions.ConnectionError
+        ):
+
+            if attempt == MAX_ATTEMPTS:
+                raise # re-raises the exception just caught
+
+            print(f"Network failure. Attempt {attempt} failed.")
+
+        except requests.exceptions.HTTPError as e:
+
+            retryable_codes = {500, 502, 503, 504}
+
+            if e.response.status_code not in retryable_codes:
+                raise
+
+            if attempt == MAX_ATTEMPTS:
+                raise
+
+            print(f"Server error. Attempt {attempt} failed.")
+
+        finally:
+            time.sleep(2)
+
+        time.sleep(2 ** attempt)
+        # 2** is used to progressively increaste the waiting time between unsuccessful requests, this is called exponential backoff
+
+    
 if __name__ == "__main__":
 
-    start_date = date(2024, 7, 5)
-    end_date = date(2024, 7, 10)
+    start_date = date(2024, 7, 10)
+    end_date = date(2024, 7, 20)
 
     download_date_range(start_date, end_date)
 
