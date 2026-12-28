@@ -1,6 +1,6 @@
 import csv, math
 
-filename = "./backtester/lab_prices.csv" 
+filename = "./lab_prices.csv" 
 fields = []  # Column names
 rows = []    # Data rows
 
@@ -10,6 +10,19 @@ with open(filename, 'r') as csvfile:
     fields = next(csvreader)  # Read header
     for row in csvreader:     # Read rows
         rows.append(row)
+        
+# dataset validation 
+
+dates = [row[0] for row in rows]
+
+if len(dates) != len(set(dates)):
+    raise ValueError("Duplicate trading dates detected")
+
+if len(dates) != 5:
+    raise ValueError("Expected exactly five trading days")
+
+if dates != sorted(dates):
+    raise ValueError("Trading dates must be in chronological order")
 
 # print('\n5 rows are:\n')
 # for row in rows[:5]:  # Slices first 5 rows 
@@ -20,23 +33,34 @@ with open(filename, 'r') as csvfile:
 day = 1
 cash = 1000
 shares = 0
-today_close = 0
 
 while day<6:
     trade = 0
     index = day-1
+ 
+    opening = float(rows[index][1])
+    today_close = float(rows[index][2])
+    
+    if not all(math.isfinite(p) and p > 0 for p in (opening, today_close)):
+        raise ValueError(f"Bad price on {rows[index][0]}")
+        
     if day==2:
         trade = 5
     elif day==5:
         trade = -5
 
-    open = float(rows[index][1])
-
+    fee = abs(trade)*opening*0.001
+    
+    # checking if we have enough cash
+    if trade>0 and (cash < (trade*opening - fee)):
+        raise ValueError(f"Insufficient cash on {rows[index][0]}")
+    
+    # checking if we have enough shares
+    if trade<0 and (abs(trade) > shares):
+        raise ValueError(f"Insufficient shares on {rows[index][0]}")
+    
     shares = shares + trade
-
-    fee = abs(trade)*open*0.001
-
-    cash = cash - trade*open - fee
+    cash = cash - trade*opening - fee
 
     if index==0:
         simple_return = "NA"
