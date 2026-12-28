@@ -51,8 +51,6 @@ more shares than the account currently holds.
 ## Not checked yet:
 
 - Independent validation using real historical stock data.
-- Insufficient starting capital.
-- Rejection of negative and non-finite prices.
 - Independent tests for missing rows and unsorted dates.
 - Regression testing on the original dataset after all fixes.
 
