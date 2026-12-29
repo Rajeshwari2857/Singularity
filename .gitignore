@@ -12,3 +12,5 @@ data/raw/
 
 # Environment variables
 .env
+
+data/logs/
