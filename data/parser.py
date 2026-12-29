@@ -1,10 +1,13 @@
 import pandas as pd
 from datetime import date
-from download import get_bhavcopy_path, get_bhavcopy_info, download_bhavcopy
+import download, validation
+from pathlib import Path
 
 
-legacy_path = get_bhavcopy_path(date(2024, 7, 5))
-udiff_path = get_bhavcopy_path(date(2024, 7, 8))
+LOG_DIR = Path(__file__).resolve().parent / "logs"
+
+legacy_path = download.get_bhavcopy_path(date(2024, 7, 5))
+udiff_path = download.get_bhavcopy_path(date(2024, 7, 8))
 
 legacy_df = pd.read_csv(legacy_path, compression="zip")
 udiff_df = pd.read_csv(udiff_path, compression="zip")
@@ -85,8 +88,8 @@ def standardize_types(df):
 
 def parse_bhavcopy(day):
     
-    file_path = get_bhavcopy_path(day)
-    _, file_format = get_bhavcopy_info(day)
+    file_path = download.get_bhavcopy_path(day)
+    _, file_format = download.get_bhavcopy_info(day)
 
     # since we dont need url, we can just NOT store it locally for now and use _
 
@@ -141,23 +144,114 @@ def parse_bhavcopy(day):
     # drop=true prevents old indices from becoming an additional column
 
     return df
+
+
+def save_parser_logs(validation_reports, parsing_errors):
+
+    LOG_DIR.mkdir(parents=True, exist_ok=True)
+
+    if validation_reports:
+        validation_df = pd.concat(
+            validation_reports,
+            ignore_index=True
+        )
+    else:
+        validation_df = pd.DataFrame(
+            columns=["date", "isin", "check"]
+        )
+
+    validation_df["action"] = "FLAGGED"
+
+    validation_df.to_csv(
+        LOG_DIR / "validation_issues.csv",
+        index=False
+    )
+
+    errors_df = pd.DataFrame(
+        parsing_errors,
+        columns=["date", "error_type", "details"]
+    )
+
+    errors_df.to_csv(
+        LOG_DIR / "parsing_errors.csv",
+        index=False
+    )
+    
+    
+def parse_date_range(start_date, end_date):
+
+    holidays = download.load_calendar("holidays.csv")
+    special_sessions = download.load_calendar("special_sessions.csv")
+
+    successful = []
+    validation_reports = []
+    parsing_errors = []
+
+    for day in download.generate_dates(start_date, end_date):
+
+        day_type, reason = download.classifying_day(
+            day, holidays, special_sessions
+        )
+
+        if day_type not in ("TRADING_DAY"):
+            continue
+
+        try:
+            df = parse_bhavcopy(day)
+            issues = validation.validate_bhavcopy(df)
+
+            if not issues.empty:
+                validation_reports.append(issues)
+
+            successful.append(df)
+
+            print(
+                f"{day}: Parsed {len(df)} rows, "
+                f"{len(issues)} validation issues"
+            )
+
+        except Exception as e:
+
+            parsing_errors.append({
+                "date": day,
+                "error_type": type(e).__name__,
+                "details": str(e)
+            })
+
+            print(f"{day}: FAILED - {e}")
+
+    save_parser_logs(validation_reports, parsing_errors)
+
+    if not successful:
+        raise ValueError("No Bhavcopies successfully parsed")
+
+    combined_df = pd.concat(successful, ignore_index=True)
+    # cuz every iteration produces a different dataframe per day
+    # more efficient than repeatedly concatenating an increasingly large dataframe
+
+    return combined_df
+
+
 if __name__ == "__main__":
 
-    legacy_df = parse_bhavcopy(date(2023, 11, 6))
-    udiff_df = parse_bhavcopy(date(2025, 7, 8))
+    df = parse_date_range(
+        date(2024, 7, 1),
+        date(2024, 7, 31)
+    )
 
-    print("LEGACY:")
-    print(legacy_df.head())
-    print(legacy_df.shape)
-    print(legacy_df.dtypes)
+    print("\nCombined DataFrame:")
+    print(df.head())
 
-    print("\nUDIFF:")
-    print(udiff_df.head())
-    print(udiff_df.shape)
-    print(udiff_df.dtypes)
+    print("\nTotal observations:", len(df))
 
-    print("\nMatching columns:")
-    print(legacy_df.columns.equals(udiff_df.columns))
+    print("Unique dates:", df["date"].nunique())
 
-    print("\nMatching data types:")
-    print(legacy_df.dtypes.equals(udiff_df.dtypes))
+    print("Unique ISINs:", df["isin"].nunique())
+
+    print("\nData types:")
+    print(df.dtypes)
+
+    print("\nMemory usage (MB):")
+    print(
+        df.memory_usage(deep=True).sum() / 1024**2
+    )

@@ -5,7 +5,6 @@ import numpy as np
 def validate_bhavcopy(df):
 
     issues = []
-
     checks = {
         "MISSING_VALUES":
             df.isna().any(axis=1),
@@ -45,6 +44,7 @@ def validate_bhavcopy(df):
                 subset=["date", "isin"],
                 keep=False
             )
+            # each combination of date and ISIN should be unique
     }
 
     for check_name, mask in checks.items():
@@ -52,6 +52,9 @@ def validate_bhavcopy(df):
         invalid_rows = df.loc[
             mask, ["date", "isin"]
         ].copy()
+        # .loc[] allows us to select both rows and columns
+        # mask selects the rows that failed the check
+        # ["date", "isin"] selects the columns needed to identify those observations
 
         invalid_rows["check"] = check_name
 
