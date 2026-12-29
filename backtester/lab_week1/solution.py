@@ -85,9 +85,9 @@ while day<6:
         raise ValueError(f"Bad price on {rows[index][0]}")
         
     if day==2:
-        trade = 5
+        trade = 4
     elif day==5:
-        trade = -5
+        trade = -4
 
     fee = abs(trade)*opening*0.001
     
