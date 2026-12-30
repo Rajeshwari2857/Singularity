@@ -2,11 +2,13 @@ from datetime import date, timedelta
 import requests, zipfile, time, csv
 from io import BytesIO
 from pathlib import Path
+import pandas as pd
 
 format_change_date = date(2024, 7, 8)
 LOG_DIR = Path(__file__).resolve().parent / "logs"
 REFERENCE_DIR = Path(__file__).resolve().parent / "reference"
 MAX_ATTEMPTS = 3
+SNAPSHOT_DATE = date(2019, 12, 31)
 
 
 def get_legacy_url(day):
@@ -326,12 +328,39 @@ def fetch_bhavcopy(url):
         time.sleep(2 ** attempt)
         # 2** is used to progressively increaste the waiting time between unsuccessful requests, this is called exponential backoff
 
+
+def load_isin_mapping():
+
+    file_path = get_bhavcopy_path(SNAPSHOT_DATE)
+
+    df = pd.read_csv(
+        file_path,
+        compression="zip",
+        dtype="string"
+    )
+
+    mapping = df.loc[
+        df["SERIES"].isin(["EQ", "BE"]),
+        ["SYMBOL", "ISIN"]
+    ].copy()
+
+    mapping = mapping.rename(columns={
+        "SYMBOL": "ticker",
+        "ISIN": "isin"
+    })
+    
+    mapping = mapping.drop_duplicates(
+        subset=["ticker", "isin"]
+    ).reset_index(drop=True)
+
+    return mapping
+
     
 if __name__ == "__main__":
+    download_bhavcopy(SNAPSHOT_DATE)
+    mapping = load_isin_mapping()
 
-    start_date = date(2020, 1, 1)
-    end_date = date(2021, 1, 1)
-
-    download_date_range(start_date, end_date)
-
-    audit_downloads(start_date, end_date)
+    print(mapping.head())
+    print("Total records:", len(mapping))
+    print("Unique tickers:", mapping["ticker"].nunique())
+    print("Unique ISINs:", mapping["isin"].nunique())
