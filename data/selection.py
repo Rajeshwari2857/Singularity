@@ -2,6 +2,7 @@ import pandas as pd
 import numpy as np
 from pathlib import Path
 import download
+from datetime import date
 
 REFERENCE_DIR = Path(__file__).resolve().parent / "reference"
 
@@ -10,14 +11,11 @@ RANDOM_SEED = 42
 # in order to ensure tht the order of selection of random numbers stays constant for a given set of companies
 
 SOURCE_PATH = REFERENCE_DIR / "nifty500_2019_12_source.csv"
-CONSTITUENTS_PATH = REFERENCE_DIR / "nifty500_2019_12.csv"
 COMPANIES_PATH = REFERENCE_DIR / "companies.csv"
 
 
-def load_constituents():
-
-    df = pd.read_csv(CONSTITUENTS_PATH, dtype="string")
-
+def validate_constituents(df):
+    
     required_columns = [
         "company_name",
         "isin",
@@ -111,8 +109,6 @@ def prepare_constituents():
         ["company_name", "isin", "sector"]
     ].copy()
 
-    merged.to_csv(CONSTITUENTS_PATH, index=False)
-
     return merged
 
 
@@ -170,8 +166,8 @@ def select_companies(df, allocations):
     
 def final_companies():
 
-    df = load_constituents()
-
+    df = prepare_constituents()
+    df = validate_constituents(df)
     allocations = calculate_allocations(df)
 
     companies = select_companies(df, allocations)
@@ -186,6 +182,9 @@ def final_companies():
 
     if companies["isin"].duplicated().any():
         raise ValueError("Duplicate selected companies")
+    
+    if df["company_name"].duplicated().any():
+        raise ValueError("Duplicate company names found")
 
     if set(companies["sector"]) != set(df["sector"]):
         raise ValueError("Some sectors are missing")
@@ -204,14 +203,97 @@ def final_companies():
 
     return companies
 
+
+def investigate_unmatched():
+
+    file_path = download.get_bhavcopy_path(
+        date(2019, 12, 31)
+    )
+
+    df = pd.read_csv(
+        file_path,
+        compression="zip",
+        dtype="string"
+    )
+
+    matches = df[
+        df["SYMBOL"].str.contains(
+            "NETWORK",
+            case=False,
+            na=False
+        )
+    ]
+
+    print(matches[
+        ["SYMBOL", "SERIES", "ISIN", "CLOSE"]
+    ])
+    
+    
+def investigate_historical_isin():
+
+    for day in download.generate_dates(
+        date(2020, 1, 1),
+        date(2020, 1, 10)
+    ):
+
+        file_path = download.get_bhavcopy_path(day)
+
+        if not file_path.exists():
+            continue
+
+        df = pd.read_csv(
+            file_path,
+            compression="zip",
+            dtype="string"
+        )
+
+        matches = df[
+            df["SYMBOL"] == "NETWORK18"
+        ]
+
+        if not matches.empty:
+
+            print(day)
+
+            print(matches[
+                ["SYMBOL", "SERIES", "ISIN"]
+            ])
+            
+            
+def investigate_historical_isin():
+
+    for day in download.generate_dates(
+        date(2020, 1, 1),
+        date(2020, 1, 10)
+    ):
+
+        file_path = download.get_bhavcopy_path(day)
+
+        if not file_path.exists():
+            continue
+
+        df = pd.read_csv(
+            file_path,
+            compression="zip",
+            dtype="string"
+        )
+
+        matches = df[
+            df["SYMBOL"] == "NETWORK18"
+        ]
+
+        if not matches.empty:
+
+            print(day)
+
+            print(matches[
+                ["SYMBOL", "SERIES", "ISIN"]
+            ])
+
+            
 if __name__ == "__main__":
 
-    df = prepare_constituents()
+    companies = final_companies()
 
-    print("\nFirst five records:")
-    print(df.head())
-
-    print("\nColumns:")
-    print(df.columns.tolist())
-
-    # final_companies()
+    print("\nSelected companies:")
+    print(companies.to_string(index=False))

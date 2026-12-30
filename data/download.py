@@ -340,7 +340,7 @@ def load_isin_mapping():
     )
 
     mapping = df.loc[
-        df["SERIES"] == "EQ",
+        df["SERIES"].isin(["EQ", "BE"]),
         ["SYMBOL", "ISIN"]
     ].copy()
 
@@ -348,8 +348,13 @@ def load_isin_mapping():
         "SYMBOL": "ticker",
         "ISIN": "isin"
     })
+    
+    mapping = mapping.drop_duplicates(
+        subset=["ticker", "isin"]
+    ).reset_index(drop=True)
 
     return mapping
+
     
 if __name__ == "__main__":
     download_bhavcopy(SNAPSHOT_DATE)
