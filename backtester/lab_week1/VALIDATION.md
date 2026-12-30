@@ -15,6 +15,11 @@ Command: `python solution.py`
 | F | Swapped day 2 and 3 | Reject unsorted dates | Chronological order error | PASS (after fix) |
 | G | Starting cash reduced to 500 |Reject unaffordable purchase | Negative calculated values initially | PASS (after fix) |
 
+- **Stock's biggest daily move:** On 2020-01-06, the close fell from ₹1,537.15 to ₹1,501.50, a drop of ₹35.65 (-2.32%).
+- **Account's biggest daily change:** On 2020-01-06, equity fell from ₹10,094.55 to ₹9,951.95, a drop of ₹142.60 (-1.41%), because we were holding 4 shares when the stock fell by ₹35.65 per share.
+- **Total fees:** ₹12.12 (₹6.05 to buy on 2020-01-02 and ₹6.08 to sell on 2020-01-07)
+
+
 ## Problems found and how they were fixed:
 
 **1. Invalid price handling (Test D)**
