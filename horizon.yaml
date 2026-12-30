@@ -1,0 +1,12 @@
+team: minions
+languages: [python]
+
+build: docker build -t {image} -f Dockerfile .
+
+strategy: python strategy/main.py --data {prices} --out {weights}
+
+backtest: python backtester/main.py --prices {prices} --weights {weights} --cash {cash} --cost {cost} --out {out}
+
+engine: python exchange/main.py --port {port}
+
+bot: python bots/main.py --host {host} --port {port}

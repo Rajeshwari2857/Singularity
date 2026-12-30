@@ -70,11 +70,11 @@ if dates != sorted(dates):
 #         print(col, end=" ")
 #     print()
 
-day = 1
+days = 6
 cash = 10000
 shares = 0
 
-while day<6:
+for day in range(1, days):
     trade = 0
     index = day-1
  
@@ -92,7 +92,7 @@ while day<6:
     fee = abs(trade)*opening*0.001
     
     # checking if we have enough cash
-    if trade>0 and (cash < (trade*opening - fee)):
+    if trade>0 and (cash < (trade*opening + fee)):
         raise ValueError(f"Insufficient cash on {rows[index][0]}")
     
     # checking if we have enough shares
@@ -114,5 +114,3 @@ while day<6:
     equity = cash + shares*today_close
 
     print(f"{rows[index][0]} {trade} {shares} {fee:.2f} {cash:.2f} {equity:.2f} {simple_return} {complex_return}")
-
-    day += 1
