@@ -10,8 +10,7 @@ __pycache__/
 # Raw data
 data/raw/
 data/logs
-
+backtester/tests
 # Environment variables
 .env
-
 data/logs/
