@@ -13,11 +13,18 @@ with open("orders.txt", "r") as orders:
 
 bids = {}
 asks = {}
+used_ids = []
 
 for x in range(len(orders_list)):
 
-    order_type = orders_list[x][0]
+    order_type = orders_list[x][0]\
+    
     id = orders_list[x][1]
+
+    if id in used_ids:
+        print(f"REJECT {id}") # Reject an id if already used
+    used_ids.append(id)
+
     try:
         action = orders_list[x][2]
         order_price = orders_list[x][3]
