@@ -17,13 +17,16 @@ used_ids = []
 
 for x in range(len(orders_list)):
 
-    order_type = orders_list[x][0]\
+    order_type = orders_list[x][0]
     
     id = orders_list[x][1]
 
     if id in used_ids:
-        print(f"REJECT {id}") # Reject an id if already used
+        if order_type!="X":
+            print(f"REJECT {id}") # Reject an id if already used, unless it is a CANCEL order
+            continue
     used_ids.append(id)
+
 
     try:
         action = orders_list[x][2]
