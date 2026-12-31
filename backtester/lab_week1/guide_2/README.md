@@ -1,9 +1,26 @@
 # Order book
-Owner: [name] | Validator: [a different teammate]
-Language and version: [e.g. Python 3.11]
-Run from this folder: [exact command]
-Input: orders.txt, one row per event (L, M or X), in arrival order
-Output: REST, FILL, EXPIRE, CANCEL, REJECT lines, then OPEN for every order left
-Tests: run the same command inside each folder in tests/, compare with its expected.txt
+
+Owner: Ruhan Dave | Validator: Rajeshwari Vaghela
+
+Language and version: Python 3.13
+
+Run from this folder: py order_book.py
+
+Input: orders.txt, one row per event, in arrival order
+- `L ID ACTION PRICE QUANTITY`
+- `M ID ACTION 0 QUANTITY`
+- `X ID`
+
+Output:
+- `REST ID PRICE QUANTITY`
+- `FILL INCOMING_ID RESTING_ID PRICE QUANTITY`
+- `EXPIRE ID QUANTITY`
+- `CANCEL ID QUANTITY`
+- `REJECT ID`
+- `OPEN ID ACTION PRICE QUANTITY` for every order left, in arrival order
+
+Tests: run from inside each folder in tests/ using `python ../../[your_file].py`, and compare with its expected.txt
+
 Limits: one stock, whole-rupee prices, positive whole-share quantities, well-formed rows only
+
 Design: see DESIGN.md | Checks: see VALIDATION.md
