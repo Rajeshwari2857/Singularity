@@ -46,12 +46,12 @@ for x in range(len(orders_list)):
                 print(f"REJECT {id}")
 
     elif action=="S":
-        # making a list of elligible bids that are sorted first by decreasing prices, and in case of same prices, increasing IDs
+        # making a list of eligible bids that are sorted first by decreasing prices (program will automatically sort them in order they arrived)
         eligible_bids = {
             order_id: info
             for order_id, info in sorted(
                 (item for item in bids.items() if order_type== "M" or item[1][0] >= order_price),  # in case of a market order, all bids will be eligible (since 'price' in order list will be 0)
-                key=lambda item: (-item[1][0], item[0]),
+                key=lambda item: -item[1][0],
             )
         }
         while eligible_bids:
@@ -75,12 +75,12 @@ for x in range(len(orders_list)):
 
 
     elif action=="B":
-        # making a list of eligible asks that are sorted first by increasing prices, and in case of same prices, increasing IDs
+        # making a list of eligible asks that are sorted first by increasing prices (program will automatically sort them in order they arrived)
         eligible_asks = {
             order_id: info
             for order_id, info in sorted(
                 (item for item in asks.items() if order_type== "M" or item[1][0] <= order_price),
-                key=lambda item: (item[1][0], item[0]),
+                key=lambda item: item[1][0],
             )
         }
         while eligible_asks:
