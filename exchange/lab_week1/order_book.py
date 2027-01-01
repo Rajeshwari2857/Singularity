@@ -11,8 +11,8 @@ with open("orders.txt", "r") as orders:
         orders_list.append(parts)
 
 
-bids = {}
-asks = {}
+bids = {} # stores pending buy orders
+asks = {} #stores pending sell orders
 used_ids = []
 
 for x in range(len(orders_list)):
@@ -107,7 +107,11 @@ for x in range(len(orders_list)):
 
 
 # look for pending orders
-for order_id, info in bids.items():
-    print(f"OPEN {order_id} B {info[0]} {info[1]}")
-for order_id, info in asks.items():
-    print(f"OPEN {order_id} S {info[0]} {info[1]}")
+for order_id in dict.fromkeys(used_ids):
+    if order_id in bids:
+        info = bids[order_id]
+        print(f"OPEN {order_id} B {info[0]} {info[1]}")
+
+    elif order_id in asks:
+        info = asks[order_id]
+        print(f"OPEN {order_id} S {info[0]} {info[1]}")
